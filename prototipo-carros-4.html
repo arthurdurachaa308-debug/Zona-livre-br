@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Zona Livre BR</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#5fa8e8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Zona Livre BR">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<style>
+  html,body{margin:0;padding:0;overflow:hidden;background:#111;font-family:sans-serif;user-select:none;-webkit-user-select:none;}
+  #canvas-holder{position:fixed;inset:0;}
+  canvas{display:block;}
+  #hud{position:fixed;top:10px;left:10px;color:#fff;background:linear-gradient(135deg,rgba(20,20,30,.75),rgba(20,20,30,.5));padding:10px 14px;border-radius:12px;font-size:14px;line-height:1.6;z-index:10;text-shadow:0 1px 2px rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.15);backdrop-filter:blur(2px);}
+  #hud-name{font-weight:bold;}
+  #hud-money{color:#8ef58e;font-weight:bold;}
+  #joystick-zone{position:fixed;left:20px;bottom:20px;width:120px;height:120px;z-index:10;}
+  #joystick-base{position:absolute;left:0;top:0;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.15);border:2px solid rgba(255,255,255,.3);}
+  #joystick-stick{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.5);}
+  #interact-btn{position:fixed;right:20px;bottom:110px;width:80px;height:80px;border-radius:50%;background:rgba(255,200,0,.85);color:#000;font-weight:bold;font-size:13px;border:none;z-index:10;display:none;align-items:center;justify-content:center;text-align:center;}
+  #enter-btn{position:fixed;right:20px;bottom:20px;width:80px;height:80px;border-radius:50%;background:rgba(0,200,255,.85);color:#000;font-weight:bold;font-size:12px;border:none;z-index:10;display:none;align-items:center;justify-content:center;text-align:center;}
+  .drive-only{display:none;}
+  #accel-btn,#brake-btn{position:fixed;width:70px;height:70px;border-radius:50%;border:none;font-weight:bold;font-size:14px;z-index:10;}
+  #accel-btn{right:20px;bottom:110px;background:rgba(0,255,120,.85);}
+  #brake-btn{right:20px;bottom:20px;background:rgba(255,60,60,.85);}
+  #exit-btn{position:fixed;right:100px;bottom:20px;width:60px;height:60px;border-radius:50%;background:rgba(255,255,255,.7);border:none;font-size:11px;font-weight:bold;z-index:10;}
+  .panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#1c1c22;color:#fff;padding:20px;border-radius:12px;width:280px;max-width:85vw;z-index:20;box-shadow:0 8px 30px rgba(0,0,0,.6);}
+  .panel h2{margin:0 0 8px;font-size:18px;}
+  .panel p{margin:4px 0;font-size:14px;color:#ccc;}
+  .panel button{width:100%;padding:12px;margin-top:10px;border:none;border-radius:8px;font-size:15px;font-weight:bold;background:#ffcc00;color:#111;}
+  .panel button.secondary{background:#333;color:#fff;}
+  .panel input{width:100%;padding:10px;margin-top:8px;border-radius:6px;border:1px solid #444;background:#111;color:#fff;font-size:15px;box-sizing:border-box;}
+  .plate-opt{display:block;width:100%;padding:10px;margin-top:6px;background:#2a2a33;color:#fff;border:1px solid #444;border-radius:6px;font-size:16px;letter-spacing:2px;text-align:center;}
+  .plate-opt.selected{background:#ffcc00;color:#111;border-color:#ffcc00;}
+  #hidden{display:none;}
+</style>
+</head>
+<body>
+<div id="canvas-holder"></div>
+
+<div id="hud">
+  <div id="hud-name">Jogador</div>
+  <div id="hud-money">R$ 0</div>
+  <button id="new-game-btn" style="margin-top:6px;font-size:11px;padding:4px 8px;border-radius:6px;border:none;background:#552222;color:#fff;">Novo Jogo</button>
+</div>
+
+<div id="joystick-zone" class="walk-only">
+  <div id="joystick-base"></div>
+  <div id="joystick-stick"></div>
+</div>
+
+<button id="interact-btn" class="walk-only">Interagir</button>
+<button id="enter-btn" class="walk-only">Entrar no carro</button>
+
+<div id="joystick-zone-drive" class="drive-only" style="position:fixed;left:20px;bottom:20px;width:120px;height:120px;z-index:10;">
+  <div id="joystick-base-2" style="position:absolute;left:0;top:0;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.15);border:2px solid rgba(255,255,255,.3);"></div>
+  <div id="joystick-stick-2" style="position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.5);"></div>
+</div>
+<button id="accel-btn" class="drive-only">Acelerar</button>
+<button id="brake-btn" class="drive-only">Freio / Ré</button>
+<button id="exit-btn" class="drive-only">Sair</button>
+<button id="plate-btn" class="drive-only" style="right:110px;bottom:110px;position:fixed;width:70px;height:70px;border-radius:50%;background:rgba(180,120,255,.85);border:none;font-size:11px;font-weight:bold;display:none;">Emplacar</button>
+
+<!-- Painel: nome do jogador -->
+<div class="panel" id="panel-name">
+  <h2>Bem-vindo!</h2>
+  <p>Digite o nome do seu personagem para começar.</p>
+  <input id="name-input" maxlength="16" placeholder="Seu nome">
+  <button onclick="startGame()">Começar</button>
+</div>
+
+<!-- Painel: loja de carro -->
+<div class="panel" id="panel-shop" style="display:none;">
+  <h2 id="shop-car-name"></h2>
+  <p id="shop-car-desc"></p>
+  <p id="shop-car-price"></p>
+  <button onclick="buyCar()">Comprar</button>
+  <button class="secondary" onclick="closePanel('panel-shop')">Fechar</button>
+</div>
+
+<!-- Painel: emplacamento -->
+<div class="panel" id="panel-plate" style="display:none;">
+  <h2>Emplacamento</h2>
+  <p>Escolha uma placa para o veículo:</p>
+  <div id="plate-list"></div>
+  <button onclick="confirmPlate()">Confirmar</button>
+  <button class="secondary" onclick="closePanel('panel-plate')">Fechar</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ============ ÁUDIO (100% sintetizado via Web Audio API, sem arquivos externos) ============ */
+const Audio2 = (function(){
+  let ctx = null;
+  let engineOsc = null, engineGain = null, engineFilter = null;
+  function ensureCtx(){
+    if(!ctx){
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if(ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+  // toque curto (clique, compra, placa confirmada etc)
+  function blip(freqStart, freqEnd, duration, type, volume){
+    const c = ensureCtx();
+    const osc = c.createOscillator();
+    const gain = c.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.setValueAtTime(freqStart, c.currentTime);
+    osc.frequency.linearRampToValueAtTime(freqEnd, c.currentTime + duration);
+    gain.gain.setValueAtTime(volume||0.15, c.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + duration);
+    osc.connect(gain); gain.connect(c.destination);
+    osc.start(); osc.stop(c.currentTime + duration + 0.02);
+  }
+  function click(){ blip(440,340,0.08,'square',0.08); }
+  function buySuccess(){
+    blip(520,780,0.09,'triangle',0.14);
+    setTimeout(()=>blip(780,1040,0.12,'triangle',0.14), 90);
+  }
+  function plateConfirm(){
+    blip(300,600,0.07,'sine',0.13);
+    setTimeout(()=>blip(600,900,0.1,'sine',0.13), 80);
+  }
+  function denied(){ blip(220,140,0.18,'sawtooth',0.12); }
+  function interactPop(){ blip(500,650,0.06,'sine',0.08); }
+
+  // motor: loop contínuo com tom variando pela velocidade (0 a 1)
+  function startEngine(){
+    const c = ensureCtx();
+    if(engineOsc) return;
+    engineOsc = c.createOscillator();
+    engineFilter = c.createBiquadFilter();
+    engineGain = c.createGain();
+    engineOsc.type = 'sawtooth';
+    engineOsc.frequency.value = 60;
+    engineFilter.type = 'lowpass';
+    engineFilter.frequency.value = 300;
+    engineGain.gain.value = 0.0001;
+    engineOsc.connect(engineFilter);
+    engineFilter.connect(engineGain);
+    engineGain.connect(c.destination);
+    engineOsc.start();
+  }
+  function updateEngine(speedRatio){ // 0..1
+    if(!engineOsc) return;
+    const c = ensureCtx();
+    const freq = 55 + Math.abs(speedRatio)*140;
+    const vol = 0.05 + Math.min(Math.abs(speedRatio),1)*0.09;
+    engineOsc.frequency.setTargetAtTime(freq, c.currentTime, 0.08);
+    engineFilter.frequency.setTargetAtTime(250+Math.abs(speedRatio)*900, c.currentTime, 0.08);
+    engineGain.gain.setTargetAtTime(vol, c.currentTime, 0.08);
+  }
+  function stopEngine(){
+    if(!engineOsc) return;
+    const c = ensureCtx();
+    engineGain.gain.setTargetAtTime(0.0001, c.currentTime, 0.1);
+    const osc = engineOsc, gain = engineGain;
+    engineOsc = null; engineGain = null; engineFilter = null;
+    setTimeout(()=>{ try{osc.stop();}catch(e){} }, 300);
+  }
+  return {ensureCtx, click, buySuccess, plateConfirm, denied, interactPop, startEngine, updateEngine, stopEngine};
+})();
+// destrava o áudio no primeiro toque (exigência dos navegadores mobile)
+document.addEventListener('touchstart', ()=>Audio2.ensureCtx(), {once:true});
+document.addEventListener('click', ()=>Audio2.ensureCtx(), {once:true});
+
+/* ============ ESTADO DO JOGO / SALVAMENTO ============ */
+const SAVE_KEY = "rotaLivre_save_v1";
+let state = {
+  name: "Jogador",
+  money: 15000,
+  ownedCars: [], // {id, plate}
+  currentCarId: null,
+  playerPos: {x:0,y:0,z:8}
+};
+
+function loadSave(){
+  const raw = localStorage.getItem(SAVE_KEY);
+  if(raw){ try{ state = JSON.parse(raw); return true; }catch(e){} }
+  return false;
+}
+function save(){
+  state.playerPos = {x: player.position.x, y: player.position.y, z: player.position.z};
+  localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+}
+
+/* ============ CATÁLOGO DE CARROS (fictícios) ============ */
+// ATENÇÃO: os 3 carros abaixo (Fusca, Opala 72, Gol Quadrado) são só para uso
+// PESSOAL, jogando sozinho no seu celular. NÃO publique/distribua o jogo com
+// essas entradas ativas (loja de app, redes sociais, repositório público etc) —
+// nomes de carros reais aqui podem trazer problema de marca se for algo público.
+// Para desligar antes de publicar, basta mudar esta linha para false:
+const PERSONAL_USE_MODE = true;
+
+const CATALOG = [
+  {id:"itapema", name:"Aurora Itapema", price:8000, color:0xcc2222, desc:"Compacto econômico, ideal pra cidade.",
+    category:"popular", accel:7, maxSpeed:11, brake:9, turn:2.0},
+  {id:"serrano", name:"Vetor Serrano", price:14000, color:0x2266cc, desc:"Esportivo de entrada, direção ágil.",
+    category:"esportivo", accel:11, maxSpeed:17, brake:11, turn:2.6},
+  {id:"pantanal", name:"Trilha Pantanal", price:20000, color:0x228844, desc:"SUV robusto para qualquer terreno.",
+    category:"utilitario", accel:6, maxSpeed:13, brake:8, turn:1.5},
+  ...(PERSONAL_USE_MODE ? [
+    {id:"fusca", name:"Fusca", price:9000, color:0x3355aa, desc:"[USO PESSOAL] Clássico redondinho de garagem.",
+      category:"classico-redondo", accel:5, maxSpeed:9, brake:7, turn:1.8},
+    {id:"opala72", name:"Opala 72", price:16000, color:0xdddd33, desc:"[USO PESSOAL] Sedã clássico dos anos 70.",
+      category:"classico-sedan", accel:6, maxSpeed:12, brake:8, turn:1.4},
+    {id:"golquadrado", name:"Gol Quadrado", price:7000, color:0xffffff, desc:"[USO PESSOAL] Hatch clássico retangular.",
+      category:"classico-quadrado", accel:6.5, maxSpeed:10, brake:8.5, turn:2.0}
+  ] : [])
+];
+const PLATES = ["BRA2E19","LIV3R00","SPX4K21","ROT9A77","TST1234","FIC7O99"];
+
+/* ============ THREE.JS SETUP ============ */
+const holder = document.getElementById('canvas-holder');
+const scene = new THREE.Scene();
+
+// Céu em degradê gerado por canvas (sem depender de internet)
+function makeSkyTexture(){
+  const c = document.createElement('canvas');
+  c.width = 2; c.height = 256;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createLinearGradient(0,0,0,256);
+  grad.addColorStop(0, '#5fa8e8');
+  grad.addColorStop(0.55, '#9fd0ee');
+  grad.addColorStop(1, '#dff3e0');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0,0,2,256);
+  return new THREE.CanvasTexture(c);
+}
+scene.background = makeSkyTexture();
+scene.fog = new THREE.Fog(0xaad8ee, 45, 150);
+
+const camera = new THREE.PerspectiveCamera(65, innerWidth/innerHeight, 0.1, 500);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+holder.appendChild(renderer.domElement);
+
+const hemi = new THREE.HemisphereLight(0xddeeff, 0x445533, 0.85);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff3d8, 1.0);
+sun.position.set(40,60,20);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024,1024);
+sun.shadow.camera.left = -90; sun.shadow.camera.right = 90;
+sun.shadow.camera.top = 90; sun.shadow.camera.bottom = -90;
+sun.shadow.camera.far = 200;
+scene.add(sun);
+
+// Textura procedural de grama (canvas com ruído + tile)
+function makeGrassTexture(){
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#4f9a3f';
+  ctx.fillRect(0,0,128,128);
+  for(let i=0;i<900;i++){
+    const shade = 25 + Math.random()*35;
+    ctx.fillStyle = Math.random()>0.5 ? `rgba(70,${140+shade|0},60,0.5)` : `rgba(40,${100+shade|0},35,0.5)`;
+    const x = Math.random()*128, y = Math.random()*128;
+    ctx.fillRect(x,y,2,2);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(40,40);
+  return tex;
+}
+
+// Chão
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(300,300), new THREE.MeshLambertMaterial({map:makeGrassTexture()}));
+ground.rotation.x = -Math.PI/2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// Ruas simples (faixas cinzas)
+function addRoad(x,z,w,l){
+  const r = new THREE.Mesh(new THREE.PlaneGeometry(w,l), new THREE.MeshLambertMaterial({color:0x333338}));
+  r.rotation.x = -Math.PI/2; r.position.set(x,0.01,z); r.receiveShadow = true; scene.add(r);
+}
+addRoad(0,0,10,200);
+addRoad(0,0,200,10);
+addRoad(-30,0,10,200);
+addRoad(30,0,10,200);
+
+// prédios decorativos simples
+const collidables = []; // {x,z,hw,hd} - retângulos que bloqueiam o carro
+function addBuilding(x,z,w,h,d,color,collide=true){
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), new THREE.MeshLambertMaterial({color}));
+  b.position.set(x,h/2,z);
+  b.castShadow = true; b.receiveShadow = true;
+  scene.add(b);
+  if(collide) collidables.push({x,z,hw:w/2,hd:d/2});
+  return b;
+}
+addBuilding(-15,-25,8,10,8,0x996655);
+addBuilding(15,-25,8,14,8,0x775599);
+addBuilding(-15,25,8,8,8,0x557799);
+addBuilding(15,45,10,12,10,0x998855);
+
+/* ---- Concessionária ---- */
+const dealership = addBuilding(-45, -10, 40, 8, 16, 0xdddddd, false);
+dealership.material.transparent = true; dealership.material.opacity = 0.25;
+const dealerFloor = new THREE.Mesh(new THREE.PlaneGeometry(38,14), new THREE.MeshLambertMaterial({color:0xeeeeee}));
+dealerFloor.rotation.x=-Math.PI/2; dealerFloor.position.set(-45,0.02,-10); dealerFloor.receiveShadow = true; scene.add(dealerFloor);
+
+/* ---- Garagem ---- */
+const garage = addBuilding(45,-10,14,6,14,0x887766, false);
+garage.material.transparent=true; garage.material.opacity=0.3;
+const garageFloor = new THREE.Mesh(new THREE.PlaneGeometry(12,12), new THREE.MeshLambertMaterial({color:0xccccbb}));
+garageFloor.rotation.x=-Math.PI/2; garageFloor.position.set(45,0.02,-10); garageFloor.receiveShadow = true; scene.add(garageFloor);
+
+/* ---- Local de emplacamento ---- */
+const plateStationFloor = new THREE.Mesh(new THREE.PlaneGeometry(10,10), new THREE.MeshLambertMaterial({color:0xffee88}));
+plateStationFloor.rotation.x=-Math.PI/2; plateStationFloor.position.set(0,0.02,55); plateStationFloor.receiveShadow = true; scene.add(plateStationFloor);
+addBuilding(-8,58,3,4,3,0x444455);
+addBuilding(8,58,3,4,3,0x444455);
+const plateStationPos = new THREE.Vector3(0,0,55);
+
+/* ============ CARRO (fábrica de mesh) ============ */
+// Cada categoria tem proporções próprias (largura/altura/comprimento da
+// carroceria e cabine, altura do teto, raio da roda) para dar identidade
+// visual sem copiar nenhum modelo real específico.
+const CAR_SPECS = {
+  popular:            {bw:2.1, bh:0.85, bl:4.0, cw:1.7, ch:0.65, cl:2.0, cy:1.25, dome:true,  wheelR:0.38},
+  esportivo:          {bw:2.0, bh:0.65, bl:4.3, cw:1.5, ch:0.5,  cl:1.9, cy:1.0,  dome:false, wheelR:0.42},
+  utilitario:         {bw:2.3, bh:1.15, bl:4.5, cw:1.95,ch:0.9,  cl:2.6, cy:1.75, dome:false, wheelR:0.48},
+  "classico-redondo": {bw:2.0, bh:0.95, bl:3.7, cw:1.6, ch:0.75, cl:1.9, cy:1.4,  dome:true,  wheelR:0.36},
+  "classico-sedan":   {bw:2.1, bh:0.8,  bl:4.8, cw:1.7, ch:0.6,  cl:2.4, cy:1.15, dome:false, wheelR:0.4},
+  "classico-quadrado":{bw:2.0, bh:1.0,  bl:3.6, cw:1.75,ch:0.85, cl:1.9, cy:1.45, dome:false, wheelR:0.38}
+};
+function buildCarMesh(color, category){
+  const s = CAR_SPECS[category] || CAR_SPECS.popular;
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(s.bw,s.bh,s.bl), new THREE.MeshLambertMaterial({color}));
+  body.position.y = s.bh/2 + 0.28;
+  g.add(body);
+  const cabinMat = new THREE.MeshLambertMaterial({color:0x222222});
+  if(s.dome){
+    // teto arredondado (ex: carros "clássico-redondo"/populares)
+    const cabin = new THREE.Mesh(new THREE.SphereGeometry(s.cw/2, 12, 8, 0, Math.PI*2, 0, Math.PI/2), cabinMat);
+    cabin.scale.set(1, s.ch/(s.cw/2), s.cl/s.cw);
+    cabin.position.set(0, s.cy, -0.2);
+    g.add(cabin);
+  } else {
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(s.cw,s.ch,s.cl), cabinMat);
+    cabin.position.set(0, s.cy, -0.2);
+    g.add(cabin);
+  }
+  const wheelGeo = new THREE.CylinderGeometry(s.wheelR,s.wheelR,0.4,16);
+  const wheelMat = new THREE.MeshLambertMaterial({color:0x111111});
+  const wz = s.bl/2 - 0.7, wx = s.bw/2 - 0.15;
+  const wpos = [[-wx,s.wheelR,wz],[wx,s.wheelR,wz],[-wx,s.wheelR,-wz],[wx,s.wheelR,-wz]];
+  wpos.forEach(p=>{
+    const w = new THREE.Mesh(wheelGeo, wheelMat);
+    w.rotation.z = Math.PI/2;
+    w.position.set(p[0],p[1],p[2]);
+    g.add(w);
+  });
+  // placas dianteira e traseira (textura dinâmica aplicada depois)
+  const plateGeo = new THREE.PlaneGeometry(1,0.4);
+  const plateMatFront = new THREE.MeshBasicMaterial({color:0xffffff, side:THREE.DoubleSide});
+  const plateMatBack = new THREE.MeshBasicMaterial({color:0xffffff, side:THREE.DoubleSide});
+  const plateFront = new THREE.Mesh(plateGeo, plateMatFront);
+  plateFront.position.set(0,0.5,s.bl/2+0.01);
+  g.add(plateFront);
+  const plateBack = new THREE.Mesh(plateGeo, plateMatBack);
+  plateBack.position.set(0,0.5,-s.bl/2-0.01);
+  plateBack.rotation.y = Math.PI;
+  g.add(plateBack);
+  g.userData.plateMeshes = [plateFront, plateBack];
+  g.userData.halfLength = s.bl/2;
+  g.traverse(o=>{ if(o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
+  return g;
+}
+
+function makePlateTexture(text){
+  const c = document.createElement('canvas');
+  c.width=256; c.height=100;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle="#fff"; ctx.fillRect(0,0,256,100);
+  ctx.strokeStyle="#000"; ctx.lineWidth=6; ctx.strokeRect(3,3,250,94);
+  ctx.fillStyle="#111"; ctx.font="bold 46px monospace"; ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.fillText(text, 128, 52);
+  const tex = new THREE.CanvasTexture(c);
+  return tex;
+}
+
+/* ============ CARROS NA CONCESSIONÁRIA ============ */
+const shopCars = []; // {mesh, data}
+CATALOG.forEach((car,i)=>{
+  const mesh = buildCarMesh(car.color, car.category);
+  const perRow = 3;
+  const col = i % perRow, row = Math.floor(i / perRow);
+  const startX = -45 - ((Math.min(CATALOG.length,perRow)-1)*7)/2;
+  mesh.position.set(startX + col*7, 0, -13 + row*7);
+  mesh.rotation.y = Math.PI/2;
+  scene.add(mesh);
+  shopCars.push({mesh, data:car});
+});
+
+/* ============ CARRO NA GARAGEM (instância do jogador) ============ */
+let garageCarMesh = null;
+let drivingCarMesh = null; // referência ao carro atualmente dirigido (fora da garagem)
+const worldCars = new THREE.Group(); scene.add(worldCars);
+
+function refreshGarageCar(){
+  if(garageCarMesh){ scene.remove(garageCarMesh); garageCarMesh=null; }
+  if(state.currentCarId && !drivingActive){
+    const data = CATALOG.find(c=>c.id===state.currentCarId);
+    const owned = state.ownedCars.find(c=>c.id===state.currentCarId);
+    garageCarMesh = buildCarMesh(data.color, data.category);
+    garageCarMesh.position.set(45,0,-10);
+    if(owned && owned.plate) applyPlate(garageCarMesh, owned.plate);
+    scene.add(garageCarMesh);
+  }
+}
+function applyPlate(mesh, plateText){
+  const tex = makePlateTexture(plateText);
+  mesh.userData.plateMeshes.forEach(pm=>{
+    pm.material.map = tex;
+    pm.material.needsUpdate = true;
+  });
+  mesh.userData.currentPlate = plateText;
+}
+
+/* ============ PLAYER (personagem a pé) ============ */
+const player = new THREE.Group();
+const pMat = new THREE.MeshLambertMaterial({color:0x3355ff});
+const pTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.35,1.0,10), pMat);
+pTorso.position.y = 0.9;
+pTorso.castShadow = true;
+player.add(pTorso);
+const pHead = new THREE.Mesh(new THREE.SphereGeometry(0.28,10,10), pMat);
+pHead.position.y = 1.55;
+pHead.castShadow = true;
+player.add(pHead);
+scene.add(player);
+
+let drivingActive = false;
+let activeVehicleMesh = null;
+let vehicleSpeed = 0;
+let vehicleSteer = 0;
+
+/* ============ CÂMERA ============ */
+function updateCamera(){
+  if(!drivingActive){
+    const off = new THREE.Vector3(0,4,7);
+    const target = player.position.clone().add(off);
+    camera.position.lerp(target,0.15);
+    camera.lookAt(player.position.x, player.position.y+1, player.position.z);
+  } else {
+    const back = new THREE.Vector3(0,3.5,-7).applyAxisAngle(new THREE.Vector3(0,1,0), activeVehicleMesh.rotation.y);
+    const target = activeVehicleMesh.position.clone().add(back);
+    camera.position.lerp(target,0.2);
+    const lookAt = activeVehicleMesh.position.clone().add(new THREE.Vector3(0,1,0));
+    camera.lookAt(lookAt);
+  }
+}
+
+/* ============ JOYSTICKS (touch) ============ */
+const allJoysticks = [];
+function setupJoystick(zoneId, stickId){
+  const zone = document.getElementById(zoneId);
+  const stick = document.getElementById(stickId);
+  let touchId = null, cx=0, cy=0;
+  let vec = {x:0,y:0};
+  function reset(){
+    touchId = null; vec.x=0; vec.y=0;
+    stick.style.left='35px'; stick.style.top='35px';
+  }
+  zone.addEventListener('touchstart', e=>{
+    const t = e.changedTouches[0];
+    touchId = t.identifier;
+    const r = zone.getBoundingClientRect();
+    cx = r.left+r.width/2; cy = r.top+r.height/2;
+    e.preventDefault();
+  }, {passive:false});
+  zone.addEventListener('touchmove', e=>{
+    if(touchId===null) return;
+    let t=null;
+    for(const ct of e.changedTouches){ if(ct.identifier===touchId){ t=ct; break; } }
+    if(!t) return;
+    let dx = t.clientX-cx, dy = t.clientY-cy;
+    const max = 40;
+    const dist = Math.min(Math.hypot(dx,dy),max);
+    const ang = Math.atan2(dy,dx);
+    dx = Math.cos(ang)*dist; dy = Math.sin(ang)*dist;
+    stick.style.left = (35+dx)+'px'; stick.style.top=(35+dy)+'px';
+    vec.x = dx/max; vec.y = dy/max;
+    e.preventDefault();
+  }, {passive:false});
+  function onEnd(e){
+    for(const ct of e.changedTouches){
+      if(ct.identifier===touchId){ reset(); break; }
+    }
+  }
+  zone.addEventListener('touchend', onEnd);
+  zone.addEventListener('touchcancel', onEnd);
+  vec._reset = reset;
+  allJoysticks.push(vec);
+  return vec;
+}
+const walkVec = setupJoystick('joystick-zone','joystick-stick');
+const driveVec = setupJoystick('joystick-zone-drive','joystick-stick-2');
+
+// Segurança extra: se todos os dedos saírem da tela, zera qualquer joystick que tenha ficado preso
+document.addEventListener('touchend', e=>{
+  if(e.touches.length===0) allJoysticks.forEach(v=>v._reset());
+});
+document.addEventListener('touchcancel', e=>{
+  if(e.touches.length===0) allJoysticks.forEach(v=>v._reset());
+});
+
+let accelHeld=false, brakeHeld=false;
+document.getElementById('accel-btn').addEventListener('touchstart',e=>{accelHeld=true;e.preventDefault();});
+document.getElementById('accel-btn').addEventListener('touchend',()=>accelHeld=false);
+document.getElementById('brake-btn').addEventListener('touchstart',e=>{brakeHeld=true;e.preventDefault();});
+document.getElementById('brake-btn').addEventListener('touchend',()=>brakeHeld=false);
+
+document.getElementById('exit-btn').addEventListener('click', exitVehicle);
+document.getElementById('interact-btn').addEventListener('click', onInteract);
+document.getElementById('enter-btn').addEventListener('click', onEnterVehicle);
+document.getElementById('plate-btn').addEventListener('click', openPlatePanel);
+
+/* ============ INTERAÇÃO / PROXIMIDADE ============ */
+let nearestShopCar = null;
+let nearGarageCar = false;
+let nearPlateStation = false;
+
+function dist2D(a,b){ return Math.hypot(a.x-b.x, a.z-b.z); }
+
+function updateInteractions(){
+  if(drivingActive){
+    document.getElementById('plate-btn').style.display = 'none';
+    if(dist2D(activeVehicleMesh.position, plateStationPos) < 6){
+      document.getElementById('plate-btn').style.display='flex';
+    }
+    return;
+  }
+  // perto de carro na loja?
+  nearestShopCar = null;
+  let minD = 3.5;
+  shopCars.forEach(sc=>{
+    const d = dist2D(player.position, sc.mesh.position);
+    if(d<minD){ minD=d; nearestShopCar = sc; }
+  });
+  const interactBtn = document.getElementById('interact-btn');
+  if(nearestShopCar && !state.ownedCars.find(c=>c.id===nearestShopCar.data.id)){
+    interactBtn.style.display='flex';
+    interactBtn.textContent = 'Ver '+nearestShopCar.data.name;
+  } else {
+    interactBtn.style.display='none';
+  }
+  // perto do carro na garagem?
+  nearGarageCar = garageCarMesh && dist2D(player.position, garageCarMesh.position) < 3;
+  const enterBtn = document.getElementById('enter-btn');
+  enterBtn.style.display = nearGarageCar ? 'flex' : 'none';
+}
+
+function onInteract(){
+  Audio2.click();
+  if(nearestShopCar) openShopPanel(nearestShopCar.data);
+}
+function onEnterVehicle(){
+  if(!nearGarageCar) return;
+  Audio2.click();
+  enterVehicle(garageCarMesh);
+}
+
+/* ============ COMPRA ============ */
+let shopTargetCar = null;
+function openShopPanel(data){
+  shopTargetCar = data;
+  document.getElementById('shop-car-name').textContent = data.name;
+  document.getElementById('shop-car-desc').textContent = data.desc;
+  document.getElementById('shop-car-price').textContent = 'Preço: R$ '+data.price.toLocaleString('pt-BR');
+  document.getElementById('panel-shop').style.display='block';
+}
+function buyCar(){
+  if(!shopTargetCar) return;
+  if(state.money < shopTargetCar.price){
+    Audio2.denied();
+    alert('Dinheiro insuficiente!');
+    return;
+  }
+  Audio2.buySuccess();
+  state.money -= shopTargetCar.price;
+  state.ownedCars.push({id:shopTargetCar.id, plate:null});
+  state.currentCarId = shopTargetCar.id;
+  closePanel('panel-shop');
+  refreshGarageCar();
+  updateHUD();
+  save();
+}
+function closePanel(id){ document.getElementById(id).style.display='none'; }
+
+/* ============ DIRIGIR ============ */
+function enterVehicle(mesh){
+  drivingActive = true;
+  activeVehicleMesh = mesh;
+  garageCarMesh = null; // controlado agora como veículo ativo
+  vehicleSpeed = 0;
+  accelHeld = false; brakeHeld = false;
+  allJoysticks.forEach(v=>v._reset());
+  document.querySelectorAll('.walk-only').forEach(el=>el.style.display='none');
+  document.querySelectorAll('.drive-only').forEach(el=>el.style.display='flex');
+  player.visible = false;
+  Audio2.startEngine();
+}
+function exitVehicle(){
+  Audio2.stopEngine();
+  drivingActive = false;
+  vehicleSpeed = 0;
+  accelHeld = false; brakeHeld = false;
+  allJoysticks.forEach(v=>v._reset());
+  // posiciona o jogador ao lado do carro
+  const side = new THREE.Vector3(2.5,0,0).applyAxisAngle(new THREE.Vector3(0,1,0), activeVehicleMesh.rotation.y);
+  player.position.copy(activeVehicleMesh.position).add(side);
+  player.visible = true;
+  document.querySelectorAll('.walk-only').forEach(el=>el.style.display='');
+  document.getElementById('joystick-zone').style.display='block';
+  document.querySelectorAll('.drive-only').forEach(el=>el.style.display='none');
+  // se o carro voltou pra área da garagem, ele volta a ser "garageCarMesh"
+  garageCarMesh = activeVehicleMesh;
+  activeVehicleMesh = null;
+  save();
+}
+
+/* ============ EMPLACAMENTO ============ */
+let chosenPlate = null;
+function openPlatePanel(){
+  const list = document.getElementById('plate-list');
+  list.innerHTML='';
+  chosenPlate=null;
+  PLATES.forEach(p=>{
+    const btn = document.createElement('button');
+    btn.className='plate-opt';
+    btn.textContent = p;
+    btn.onclick = ()=>{
+      document.querySelectorAll('.plate-opt').forEach(b=>b.classList.remove('selected'));
+      btn.classList.add('selected');
+      chosenPlate = p;
+    };
+    list.appendChild(btn);
+  });
+  document.getElementById('panel-plate').style.display='block';
+}
+function confirmPlate(){
+  if(!chosenPlate){ Audio2.denied(); alert('Escolha uma placa.'); return; }
+  Audio2.plateConfirm();
+  applyPlate(activeVehicleMesh, chosenPlate);
+  const owned = state.ownedCars.find(c=>c.id===state.currentCarId);
+  if(owned) owned.plate = chosenPlate;
+  closePanel('panel-plate');
+  save();
+}
+
+/* ============ HUD ============ */
+function updateHUD(){
+  document.getElementById('hud-name').textContent = state.name;
+  document.getElementById('hud-money').textContent = 'R$ '+state.money.toLocaleString('pt-BR');
+}
+
+/* ============ START ============ */
+function startGame(){
+  const nameVal = document.getElementById('name-input').value.trim();
+  state.name = nameVal || 'Jogador';
+  document.getElementById('panel-name').style.display='none';
+  updateHUD();
+  save();
+}
+function initFromSave(){
+  loadSave();
+  updateHUD();
+  player.position.set(state.playerPos.x, state.playerPos.y, state.playerPos.z);
+  refreshGarageCar();
+  document.getElementById('panel-name').style.display='none';
+}
+
+/* Decide: se já existe save, pula direto; senão pede nome */
+if(loadSave()){
+  initFromSave();
+} else {
+  document.getElementById('panel-name').style.display='block';
+}
+
+document.getElementById('new-game-btn').addEventListener('click', ()=>{
+  if(!confirm('Isso vai apagar seu progresso salvo (dinheiro, carros, placa) e começar do zero. Continuar?')) return;
+  localStorage.removeItem(SAVE_KEY);
+
+  // se estiver dirigindo, força sair do modo direção primeiro
+  if(drivingActive){
+    drivingActive = false;
+    document.querySelectorAll('.walk-only').forEach(el=>el.style.display='');
+    document.getElementById('joystick-zone').style.display='block';
+    document.querySelectorAll('.drive-only').forEach(el=>el.style.display='none');
+    player.visible = true;
+  }
+  if(activeVehicleMesh){ scene.remove(activeVehicleMesh); activeVehicleMesh=null; }
+  if(garageCarMesh){ scene.remove(garageCarMesh); garageCarMesh=null; }
+  vehicleSpeed = 0; accelHeld = false; brakeHeld = false;
+  allJoysticks.forEach(v=>v._reset());
+
+  state = { name:"Jogador", money:15000, ownedCars:[], currentCarId:null, playerPos:{x:0,y:0,z:8} };
+  player.position.set(0,0,8);
+  updateHUD();
+
+  document.getElementById('name-input').value = '';
+  document.getElementById('panel-name').style.display = 'block';
+});
+
+/* ============ LOOP PRINCIPAL ============ */
+const clock = new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  if(!drivingActive){
+    // movimento a pé
+    const speed = 6;
+    const mv = new THREE.Vector3(walkVec.x, 0, walkVec.y);
+    if(mv.length()>0.05){
+      player.rotation.y = Math.atan2(mv.x, mv.z);
+      player.position.x += mv.x*speed*dt;
+      player.position.z += mv.z*speed*dt;
+    }
+    updateInteractions();
+  } else {
+    // dirigir: joystick eixo x = direção, botões = acelerar/frear
+    const stats = CATALOG.find(c=>c.id===state.currentCarId) || {accel:8,maxSpeed:14,brake:10,turn:1.8};
+    vehicleSteer = driveVec.x;
+    if(accelHeld) vehicleSpeed += stats.accel*dt;
+    else if(brakeHeld) vehicleSpeed -= stats.brake*dt;
+    else vehicleSpeed *= (1-1.5*dt);
+    vehicleSpeed = Math.max(-stats.maxSpeed*0.45, Math.min(stats.maxSpeed, vehicleSpeed));
+    Audio2.updateEngine(vehicleSpeed / stats.maxSpeed);
+    if(Math.abs(vehicleSpeed) > 0.05){
+      activeVehicleMesh.rotation.y -= vehicleSteer * stats.turn * dt * Math.sign(vehicleSpeed || 1);
+    }
+    const dir = new THREE.Vector3(Math.sin(activeVehicleMesh.rotation.y),0,Math.cos(activeVehicleMesh.rotation.y));
+    const carRadius = (activeVehicleMesh.userData.halfLength || 2.2) + 0.3;
+    const moveX = dir.x*vehicleSpeed*dt, moveZ = dir.z*vehicleSpeed*dt;
+    const px = activeVehicleMesh.position.x, pz = activeVehicleMesh.position.z;
+
+    function hitsBuilding(x,z){
+      for(const c of collidables){
+        if(x > c.x-c.hw-carRadius && x < c.x+c.hw+carRadius && z > c.z-c.hd-carRadius && z < c.z+c.hd+carRadius) return true;
+      }
+      return false;
+    }
+    let nx = px+moveX, nz = pz+moveZ;
+    if(hitsBuilding(nx,nz)){
+      // tenta deslizar só em um eixo por vez (efeito de "bater e continuar encostado")
+      if(!hitsBuilding(px+moveX, pz)) nz = pz;
+      else if(!hitsBuilding(px, pz+moveZ)) nx = px;
+      else { nx = px; nz = pz; vehicleSpeed *= -0.25; } // batida de frente: ricocheteia levemente
+    }
+    activeVehicleMesh.position.x = nx;
+    activeVehicleMesh.position.z = nz;
+    // limites do mapa
+    activeVehicleMesh.position.x = Math.max(-120,Math.min(120,activeVehicleMesh.position.x));
+    activeVehicleMesh.position.z = Math.max(-120,Math.min(120,activeVehicleMesh.position.z));
+    updateInteractions();
+  }
+
+  updateCamera();
+  renderer.render(scene, camera);
+}
+animate();
+
+window.addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// salvar periodicamente
+setInterval(()=>{ if(document.getElementById('panel-name').style.display==='none') save(); }, 4000);
+window.addEventListener('beforeunload', ()=>{
+  if(document.getElementById('panel-name').style.display==='none') save();
+});
+
+// PWA: registra o service worker se o navegador suportar (só funciona quando
+// hospedado em https:// — em file:// local o navegador ignora isso sem quebrar nada)
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('sw.js').catch(()=>{ /* sem suporte aqui, tudo bem */ });
+  });
+}
+</script>
+</body>
+</html>
